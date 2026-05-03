@@ -1,0 +1,57 @@
+---
+- name: Install GitLab Runner manually (offline target safe)
+  hosts: all
+  become: yes
+
+  tasks:
+
+    - name: Download gitlab-runner on control node
+      get_url:
+        url: https://gitlab-runner-downloads.s3.amazonaws.com/latest/binaries/gitlab-runner-linux-amd64
+        dest: "/tmp/gitlab-runner"
+        mode: '0755'
+        force: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Copy gitlab-runner binary to remote
+      copy:
+        src: "/tmp/gitlab-runner"
+        dest: "/tmp/gitlab-runner"
+        mode: '0755'
+
+    - name: Install gitlab-runner binary to final location
+      copy:
+        src: "/tmp/gitlab-runner"
+        dest: "{{ runner_dest }}"
+        mode: '0755'
+        remote_src: yes
+
+    - name: Ensure correct ownership and permissions
+      file:
+        path: "{{ runner_dest }}"
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create gitlab-runner user
+      user:
+        name: "{{ runner_user }}"
+        comment: "GitLab Runner"
+        create_home: yes
+        shell: /bin/bash
+
+    - name: Check if gitlab-runner service is already installed
+      stat:
+        path: /etc/systemd/system/gitlab-runner.service
+      register: runner_service
+
+    - name: Install gitlab-runner service
+      command: "{{ runner_dest }} install --user={{ runner_user }} --working-directory=/home/{{ runner_user }}"
+      when: not runner_service.stat.exists
+
+    - name: Enable and start gitlab-runner service
+      systemd:
+        name: gitlab-runner
+        enabled: yes
+        state: started

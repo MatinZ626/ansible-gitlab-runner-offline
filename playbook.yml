@@ -1,0 +1,7 @@
+---
+- name: Setup GitLab Runner on all servers
+  hosts: gitlab_runners
+  become: yes
+
+  roles:
+    - gitlab_runner
